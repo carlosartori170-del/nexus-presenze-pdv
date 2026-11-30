@@ -1,6 +1,6 @@
-export const CALLBACK='https://carlosartori170-del.github.io/nexus-presenze-pdv/attiva-accesso.html';
+export const CALLBACK='https://orenegozi.nexus-srl.it/attiva-accesso.html';
 export function handler({url,key,anon,fetcher=fetch}) {
- const headers={'Access-Control-Allow-Origin':'https://carlosartori170-del.github.io','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'};
+ const headers={'Access-Control-Allow-Origin':'https://orenegozi.nexus-srl.it','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Content-Type':'application/json'};
  const reply=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
  const request=async(path,body,token=key,method='POST')=>{
   const r=await fetcher(url+path,{method,headers:{apikey:token===key?key:anon,Authorization:'Bearer '+token,'Content-Type':'application/json'},...(method==='GET'?{}:{body:JSON.stringify(body)})});
@@ -10,7 +10,7 @@ export function handler({url,key,anon,fetcher=fetch}) {
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(req.method!=='POST')return reply({error:'Metodo non consentito.'},405);
   const origin=req.headers.get('origin');
-  if(origin&&origin!=='https://carlosartori170-del.github.io')return reply({error:'Origine non consentita.'},403);
+  if(origin&&origin!=='https://orenegozi.nexus-srl.it')return reply({error:'Origine non consentita.'},403);
   const bearer=req.headers.get('authorization')||'';
   if(!bearer.startsWith('Bearer '))return reply({error:'Accedi come amministratore.'},401);
   const token=bearer.slice(7);
