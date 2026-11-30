@@ -24,3 +24,14 @@ input[type=date]::-webkit-datetime-edit,input[type=datetime-local]::-webkit-date
 #archive-net-rate.net-rate-good,#archive-list strong.net-rate-good{color:#08733c;font-weight:700}
 #archive-net-rate.net-rate-low,#archive-list strong.net-rate-low{color:#b42318;font-weight:700}
 #archive-net-rate.net-rate-unavailable,#archive-list strong.net-rate-unavailable{color:var(--muted);font-weight:700}
+
+/* Official Nexus logo, shared by login, portal and password pages. */
+.brand{max-width:100%}
+.nexus-logo{display:block;width:240px;max-width:100%;height:auto;object-fit:contain;background:#fff;padding:10px;border-radius:8px}
+.brand.compact{flex-shrink:0;gap:1rem}
+.brand.compact .nexus-logo{width:132px;padding:7px;border-radius:6px}
+.brand.compact span{padding-left:1rem}
+.activation-card .brand.compact{gap:.8rem}
+.activation-card .brand.compact .nexus-logo{width:150px;padding:0}
+.activation-card .brand.compact span{padding-left:.8rem;border-left-color:var(--line)}
+@media(max-width:620px){.login-intro .nexus-logo{width:195px}header .brand.compact .nexus-logo{width:104px;padding:5px}header .account{min-width:0}.account span{overflow-wrap:anywhere}}
