@@ -9,7 +9,7 @@ export async function accountAction(sb,action,email,extra={}){
  if(!response.ok)throw new Error(result.error||'Operazione non riuscita. Ricarica e verifica lo stato degli account.');
  return result;
 }
-export function accountLabel(a){return a.account_pronto?'Password impostata':a.account_id?'Account preparato · password da scegliere':'Account da preparare';}
+export function accountLabel(a){return a.account_pronto?'Email confermata':a.account_id?'Account preparato · password da scegliere':'Account da preparare';}
 export function accountButtons(a){return !a.attivo?'':`<button ${a.account_id?'data-prepare-mail':'data-prepare-account'}="${esc(a.email)}">${a.account_id?(a.account_pronto?'Prepara email recupero':'Prepara email invito'):'Prepara account'}</button>`;}
 export function gmailCompose(sender,data){
  const subject=data.type==='recovery'?'Nexus · Reimposta la password':'Nexus · Attiva il tuo accesso al portale';
