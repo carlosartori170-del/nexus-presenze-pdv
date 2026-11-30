@@ -13,7 +13,7 @@ export function accountLabel(a){return a.account_pronto?'Email confermata':a.acc
 export function accountButtons(a){return !a.attivo?'':`<button ${a.account_id?'data-prepare-mail':'data-prepare-account'}="${esc(a.email)}">${a.account_id?(a.account_pronto?'Prepara email recupero':'Prepara email invito'):'Prepara account'}</button>`;}
 export function gmailCompose(sender,data){
  const subject=data.type==='recovery'?'Nexus · Reimposta la password':'Nexus · Attiva il tuo accesso al portale';
- const body=`Ciao ${data.name},\n\n${data.type==='recovery'?'Per scegliere una nuova password':'Per attivare il tuo accesso al portale Nexus e scegliere la tua password'}, apri questo link personale:\n\n${data.link}\n\nL’email da usare per accedere è: ${data.email}\n\nDopo aver salvato la password, apri il portale:\nhttps://carlosartori170-del.github.io/nexus-presenze-pdv/\n\nIl link è personale e a scadenza: non inoltrarlo ad altre persone. Se risulta scaduto, chiedi un nuovo invito.\n\nNexus`;
+ const body=`Ciao ${data.name},\n\n${data.type==='recovery'?'Per scegliere una nuova password':'Per attivare il tuo accesso al portale Nexus e scegliere la tua password'}, apri questo link personale:\n\n${data.link}\n\nL’email da usare per accedere è: ${data.email}\n\nDopo aver salvato la password, apri il portale:\nhttps://orenegozi.nexus-srl.it/\n\nIl link è personale e a scadenza: non inoltrarlo ad altre persone. Se risulta scaduto, chiedi un nuovo invito.\n\nNexus`;
  const params=new URLSearchParams({view:'cm',fs:'1',authuser:sender,to:data.email,su:subject,body});
  return 'https://mail.google.com/mail/?'+params.toString();
 }
