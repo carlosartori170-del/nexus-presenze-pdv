@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#059948">
+  <title>Nexus · Scegli la password</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=5">
+  <style>
+    [hidden]{display:none!important}.activation-shell{min-height:100dvh;display:grid;place-items:center;padding:24px;background:#f1f5f3}.activation-card{width:min(100%,480px);padding:32px;background:white;border:1px solid #dce7df;border-radius:20px;box-shadow:0 12px 40px #12351d0d}.activation-card h1{font-size:28px;margin:28px 0 12px}.activation-card label{display:grid;gap:8px;margin:18px 0}.activation-card input{width:100%;box-sizing:border-box}.activation-card button{margin:8px 0 16px}.activation-card p{line-height:1.55;overflow-wrap:anywhere}.activation-card .brand{color:#08733c}.activation-card .status{padding:14px;border-radius:10px;background:#f0f5f1}.activation-card .error{background:#fff0eb;color:#8a2b16}.activation-card .success{background:#e6f5eb;color:#165c31}
+  </style>
+</head>
+<body>
+<main class="activation-shell">
+ <section class="activation-card" aria-labelledby="title">
+  <a class="brand compact" href="./">NEXUS<span>PRESENZE PUNTI VENDITA</span></a>
+  <h1 id="title">Scegli la tua password</h1>
+  <p id="intro" class="muted">Completa il primo accesso usando il link personale ricevuto via email.</p>
+  <p id="status" class="status" role="status" aria-live="polite">Verifica del link in corso…</p>
+  <form id="activation-form" hidden>
+   <p id="account" class="muted"></p>
+   <label>Nuova password<input id="new-password" name="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="password-help"></label>
+   <p id="password-help" class="small muted">Usa almeno 10 caratteri. Scegli una password personale e non condividerla.</p>
+   <label>Conferma password<input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required></label>
+   <button id="save" class="primary wide" type="submit">Salva la password</button>
+  </form>
+  <a id="login-link" class="text-link" href="./">Torna all’accesso</a>
+  <noscript>Abilita JavaScript per scegliere la password.</noscript>
+ </section>
+</main>
+<script src="supabase.js"></script>
+<script>
+(async function () {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const params = new URLSearchParams(location.hash.slice(1));
+  const type = params.get('type');
+  let accessToken = params.get('access_token');
+  let refreshToken = params.get('refresh_token');
+  const linkError = params.has('error') || params.has('error_code') || new URLSearchParams(location.search).has('error');
+  // Remove credentials from the address bar before any asynchronous work.
+  history.replaceState(null, '', location.pathname);
+  params.forEach((_, key) => { if (key !== 'type') params.set(key, ''); });
+  const status = (text, kind = '') => {el('status').textContent=text;el('status').className='status '+kind;};
+  const invalid = () => status('Questo link è scaduto, è già stato utilizzato oppure non è valido. Chiedi all’amministratore un nuovo invito e apri l’email più recente.', 'error');
+  if (linkError || !['invite','recovery'].includes(type) || !accessToken || !refreshToken) { invalid(); return; }
+  if (!window.supabase) {status('Impossibile caricare il servizio di accesso. Controlla la connessione e riapri il link dall’email.', 'error');return;}
+  // The invitation uses an isolated in-memory session. An existing admin login
+  // in another tab is neither reused nor overwritten.
+  const client = window.supabase.createClient('https://eqtyfnluswalfassmlxd.supabase.co','sb_publishable_QFxWloxs6waJCTvV1jtuPQ_MI7K4foM', {auth:{storageKey:'nexus-pdv-activation',persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  let expectedUser = null;
+  try {
+    const result = await client.auth.setSession({access_token:accessToken,refresh_token:refreshToken});
+    accessToken=null;refreshToken=null;
+    if(result.error || !result.data?.session) throw new Error('invalid');
+    const {data,error} = await client.auth.getUser();
+    if(error || !data?.user?.id || !data.user.email) throw new Error('invalid');
+    expectedUser=data.user.id;
+    el('account').textContent='Account: '+data.user.email;
+    if(type==='recovery') {el('title').textContent='Imposta una nuova password';el('intro').textContent='Scegli la nuova password per il tuo account Nexus.';}
+    status('Email verificata. Inserisci e conferma la tua password.');
+    el('activation-form').hidden=false;
+  } catch (_) {accessToken=null;refreshToken=null;invalid();return;}
+  let saving=false;
+  el('activation-form').onsubmit=async event=>{
+    event.preventDefault();
+    if(saving || !expectedUser)return;
+    let password=el('new-password').value;
+    if(password.length<10 || password.length>128){status('La password deve contenere da 10 a 128 caratteri.','error');return;}
+    if(password!==el('confirm-password').value){status('Le due password non coincidono. Controllale e riprova.','error');return;}
+    saving=true;el('save').disabled=true;status('Salvataggio della password…');
+    try {
+      const current=await client.auth.getUser();
+      if(current.error || current.data?.user?.id!==expectedUser){el('activation-form').hidden=true;invalid();return;}
+      const {error}=await client.auth.updateUser({password});
+      if(error){
+        if(error.status===401 || error.status===403 || ['session_not_found','refresh_token_not_found'].includes(error.code)){el('activation-form').hidden=true;invalid();return;}
+        status(error.code==='same_password'?'Scegli una password diversa da quella precedente.':error.code==='weak_password'?'La password non rispetta i requisiti di sicurezza. Usa una password più lunga con lettere, numeri e simboli.':'Non è stato possibile salvare la password. Controlla la connessione e riprova.','error');return;
+      }
+      el('activation-form').reset();el('activation-form').hidden=true;expectedUser=null;
+      el('title').textContent='Password salvata';
+      el('intro').textContent='Ora puoi accedere al portale Nexus con la tua email e la password che hai scelto.';
+      el('login-link').textContent='Vai al portale Nexus';
+      status('Primo accesso completato.','success');
+      try{await client.auth.signOut({scope:'local'});}catch(_){}
+    } catch (_) {status('Connessione interrotta. Controlla la rete e riprova.','error');}
+    finally {password=null;saving=false;el('save').disabled=false;}
+  };
+})();
+</script>
+</body>
+</html>
