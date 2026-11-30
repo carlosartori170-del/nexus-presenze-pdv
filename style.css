@@ -19,3 +19,8 @@ input[type=date]::-webkit-datetime-edit,input[type=datetime-local]::-webkit-date
  .filters>button{width:100%;max-width:100%}
  .date-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Net productivity threshold, shared by daily rows and period summary. */
+#archive-net-rate.net-rate-good,#archive-list strong.net-rate-good{color:#08733c;font-weight:700}
+#archive-net-rate.net-rate-low,#archive-list strong.net-rate-low{color:#b42318;font-weight:700}
+#archive-net-rate.net-rate-unavailable,#archive-list strong.net-rate-unavailable{color:var(--muted);font-weight:700}
