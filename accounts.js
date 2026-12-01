@@ -40,7 +40,29 @@ export function wireAccounts({sb,data,modal,closeModal,action,message,refresh}){
    try{
     const out=await accountAction(sb,'link',email);
     const href=gmailCompose(from,out);
-    modal(`<h2>Nuovo link pronto</h2><p>Generato il <strong>${esc(invitationStamp(out.generated_at||new Date().toISOString()))}</strong> (ora italiana). Invia subito questo nuovo messaggio.</p><p>Destinatario: <strong>${esc(out.name)}</strong><br>${esc(out.email)}</p><p>Apri Gmail e verifica che il mittente sia <strong>${esc(from)}</strong>. L’email parte solo quando premi <strong>Invia in Gmail</strong>.</p><p>Nessuna email è stata inviata dal portale.</p><div class="modal-actions"><button data-close>Chiudi</button><a class="primary" href="${esc(href)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Apri email in Gmail</a></div>`);
+    modal(`<h2>Nuovo link pronto</h2><p>Generato il <strong>${esc(invitationStamp(out.generated_at||new Date().toISOString()))}</strong> (ora italiana). Invia subito questo nuovo messaggio.</p><p>Destinatario: <strong>${esc(out.name)}</strong><br>${esc(out.email)}</p><p>Apri Gmail e verifica che il mittente sia <strong>${esc(from)}</strong>. L’email parte solo quando premi <strong>Invia in Gmail</strong>.</p><p>Nessuna email è stata inviata dal portale.</p><p id="copy-link-status" class="small" role="status" aria-live="polite"></p><label id="copy-link-fallback" hidden>Link personale<textarea id="copy-link-value" readonly rows="3" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></label><div class="modal-actions"><button data-close>Chiudi</button><button type="button" id="copy-invite-link">Copia link</button><a class="primary" href="${esc(href)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Apri email in Gmail</a></div>`);
+    const copyButton=document.getElementById('copy-invite-link');
+    copyButton.onclick=async()=>{
+     const status=document.getElementById('copy-link-status');
+     const fallback=document.getElementById('copy-link-fallback');
+     const field=document.getElementById('copy-link-value');
+     copyButton.disabled=true;
+     try{
+      if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(out.link);
+      if(!copyButton.isConnected)return;
+      fallback.hidden=true;
+      status.textContent='Link copiato. Puoi incollarlo nel messaggio per '+out.name+'.';
+     }catch{
+      if(!copyButton.isConnected)return;
+      field.value=out.link;
+      fallback.hidden=false;
+      field.focus();
+      field.select();
+      field.setSelectionRange(0,field.value.length);
+      status.textContent='Copia automatica non disponibile. Tieni premuto sul link selezionato e scegli Copia.';
+     }finally{if(copyButton.isConnected)copyButton.disabled=false;}
+    };
    }catch(e){document.getElementById('invite-error').textContent=e.message;}
   });
  });
