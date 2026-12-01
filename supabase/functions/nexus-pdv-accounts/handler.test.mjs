@@ -49,7 +49,7 @@ test('invite and recovery only generate a link with fixed redirect; no mail',asy
   const r=await s.invoke({action:'link',email:person.email,redirect_to:'https://evil.example'});assert.equal(r.status,200);
   assert.deepEqual(s.calls.at(-1).body,{type:confirmed?'recovery':'invite',email:person.email,redirect_to:CALLBACK});
   assert.equal(r.headers.get('cache-control'),'no-store');
-  const data=await r.json();assert.ok(data.link.startsWith(CALLBACK+'#confirmation_url='));
+  const data=await r.json();assert.ok(data.link.startsWith(CALLBACK+'?v=2#confirmation_url='));
   const original=decodeURIComponent(data.link.split('#confirmation_url=')[1]);
   assert.ok(original.startsWith(url+'/auth/v1/verify?'));assert.ok(original.includes('type='+data.type));assert.ok(data.generated_at);
   assert.equal(s.calls.filter(c=>c.u.includes('/verify?')).length,0);

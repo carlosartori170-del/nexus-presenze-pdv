@@ -46,7 +46,7 @@ export function handler({url,key,anon,fetcher=fetch}) {
     const actionLink=result.data.action_link||result.data.properties?.action_link;
     if(!actionLink||!actionLink.startsWith(url+'/auth/v1/verify?'))return reply({error:'Link non valido: nessuna email preparata.'},502);
     // The landing page waits for a deliberate click before consuming the one-use link.
-    const link=CALLBACK+'#confirmation_url='+encodeURIComponent(actionLink);
+    const link=CALLBACK+'?v=2#confirmation_url='+encodeURIComponent(actionLink);
     return reply({email:profile.email,name:profile.nome,type,link,generated_at:new Date().toISOString()});
    }
    return reply({ok:true,prepared});
