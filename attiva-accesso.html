@@ -19,6 +19,7 @@
   <h1 id="title">Scegli la tua password</h1>
   <p id="intro" class="muted">Completa il primo accesso usando il link personale ricevuto via email.</p>
   <p id="status" class="status" role="status" aria-live="polite">Verifica del link in corso…</p>
+  <button id="open-invitation" class="primary wide" type="button" hidden>Continua e scegli la password</button>
   <form id="activation-form" hidden>
    <p id="account" class="muted"></p>
    <label>Nuova password<input id="new-password" name="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required aria-describedby="password-help"></label>
@@ -38,6 +39,7 @@
   const el = id => document.getElementById(id);
   const params = new URLSearchParams(location.hash.slice(1));
   const type = params.get('type');
+  let confirmationUrl = params.get('confirmation_url');
   let accessToken = params.get('access_token');
   let refreshToken = params.get('refresh_token');
   const linkError = params.has('error') || params.has('error_code') || new URLSearchParams(location.search).has('error');
@@ -46,6 +48,26 @@
   params.forEach((_, key) => { if (key !== 'type') params.set(key, ''); });
   const status = (text, kind = '') => {el('status').textContent=text;el('status').className='status '+kind;};
   const invalid = () => status('Questo link è scaduto, è già stato utilizzato oppure non è valido. Chiedi all’amministratore un nuovo invito e apri l’email più recente.', 'error');
+  // Do not consume a one-use invitation during an email security scan or preview.
+  if (confirmationUrl && !linkError) {
+    try {
+      const target = new URL(confirmationUrl);
+      if (target.origin !== 'https://eqtyfnluswalfassmlxd.supabase.co' ||
+          target.pathname !== '/auth/v1/verify' ||
+          !['invite','recovery'].includes(target.searchParams.get('type')) ||
+          !target.searchParams.get('token') ||
+          target.searchParams.get('redirect_to') !== 'https://orenegozi.nexus-srl.it/attiva-accesso.html') throw new Error('invalid');
+      el('intro').textContent='Premi il pulsante per verificare il link personale e scegliere la password. Completa la procedura nella stessa finestra.';
+      status('Il link sarà verificato quando premi Continua.');
+      const button=el('open-invitation');button.hidden=false;
+      button.onclick=()=>{
+        button.disabled=true;status('Apertura del tuo accesso…');
+        const next=confirmationUrl;confirmationUrl=null;
+        location.replace(next);
+      };
+    } catch (_) {confirmationUrl=null;invalid();}
+    return;
+  }
   if (linkError || !['invite','recovery'].includes(type) || !accessToken || !refreshToken) { invalid(); return; }
   if (!window.supabase) {status('Impossibile caricare il servizio di accesso. Controlla la connessione e riapri il link dall’email.', 'error');return;}
   // The invitation uses an isolated in-memory session. An existing admin login

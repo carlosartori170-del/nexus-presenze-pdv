@@ -12,7 +12,7 @@ function setup({profiles=[person],admin=true,user=true,existing={},linkError=fal
   if(u.endsWith('/rpc/nexus_portale_pdv'))return res(admin?{accessi:profiles}:{},admin?200:403);
   if(u.endsWith('/admin/users'))return res({id:'new'});
   if(u.includes('/admin/users/'))return res({id:'target',email:person.email,...existing});
-  if(u.endsWith('/admin/generate_link'))return res(linkError?{}:{action_link:url+'/auth/v1/verify?token=example'},linkError?500:200);
+  if(u.endsWith('/admin/generate_link'))return res(linkError?{}:{action_link:url+'/auth/v1/verify?token=example&type='+body.type+'&redirect_to='+encodeURIComponent(CALLBACK)},linkError?500:200);
   throw new Error('Unexpected endpoint');
  };
  const run=handler({url,key:'server-secret',anon:'public',fetcher});
@@ -49,6 +49,10 @@ test('invite and recovery only generate a link with fixed redirect; no mail',asy
   const r=await s.invoke({action:'link',email:person.email,redirect_to:'https://evil.example'});assert.equal(r.status,200);
   assert.deepEqual(s.calls.at(-1).body,{type:confirmed?'recovery':'invite',email:person.email,redirect_to:CALLBACK});
   assert.equal(r.headers.get('cache-control'),'no-store');
+  const data=await r.json();assert.ok(data.link.startsWith(CALLBACK+'#confirmation_url='));
+  const original=decodeURIComponent(data.link.split('#confirmation_url=')[1]);
+  assert.ok(original.startsWith(url+'/auth/v1/verify?'));assert.ok(original.includes('type='+data.type));assert.ok(data.generated_at);
+  assert.equal(s.calls.filter(c=>c.u.includes('/verify?')).length,0);
  }
 });
 test('mismatched identity, self-target and suspended accounts cannot get links',async()=>{
@@ -58,4 +62,11 @@ test('mismatched identity, self-target and suspended accounts cannot get links',
 });
 test('link failure never claims an email was sent',async()=>{
  const s=setup({profiles:[{...person,account_id:'target'}],linkError:true});const r=await s.invoke({action:'link',email:person.email});assert.equal(r.status,502);assert.ok((await r.json()).error);
+});
+
+test('each request calls generate_link again and never sends mail',async()=>{
+ const s=setup({profiles:[{...person,account_id:'target'}]});
+ await s.invoke({action:'link',email:person.email});await s.invoke({action:'link',email:person.email});
+ assert.equal(s.calls.filter(c=>c.u.endsWith('/admin/generate_link')).length,2);
+ assert.equal(s.calls.filter(c=>c.u.endsWith('/invite')||c.u.endsWith('/recover')).length,0);
 });

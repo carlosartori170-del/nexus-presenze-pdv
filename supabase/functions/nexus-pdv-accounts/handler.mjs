@@ -43,9 +43,11 @@ export function handler({url,key,anon,fetcher=fetch}) {
     // generate_link creates a link only. It NEVER sends mail.
     const result=await request('/auth/v1/admin/generate_link',{type,email:profile.email,redirect_to:CALLBACK});
     if(!result.ok)return reply({error:'Non è stato possibile preparare il link. Ricarica e riprova.'},502);
-    const link=result.data.action_link||result.data.properties?.action_link;
-    if(!link||!link.startsWith(url+'/auth/v1/verify?'))return reply({error:'Link non valido: nessuna email preparata.'},502);
-    return reply({email:profile.email,name:profile.nome,type,link});
+    const actionLink=result.data.action_link||result.data.properties?.action_link;
+    if(!actionLink||!actionLink.startsWith(url+'/auth/v1/verify?'))return reply({error:'Link non valido: nessuna email preparata.'},502);
+    // The landing page waits for a deliberate click before consuming the one-use link.
+    const link=CALLBACK+'#confirmation_url='+encodeURIComponent(actionLink);
+    return reply({email:profile.email,name:profile.nome,type,link,generated_at:new Date().toISOString()});
    }
    return reply({ok:true,prepared});
   }catch{return reply({error:'Connessione interrotta. Ricarica per verificare lo stato prima di riprovare.'},503);}

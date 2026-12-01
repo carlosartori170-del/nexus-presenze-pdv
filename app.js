@@ -1,4 +1,4 @@
-import {accountAction,accountLabel,accountButtons,wireAccounts} from './accounts.js?v=3';
+import {accountAction,accountLabel,accountButtons,wireAccounts} from './accounts.js?v=4';
 import {netDay,netPeriod,rateLabel} from './productivity.js?v=1';
 import {timeSelect,quarterErrors,initializeTimeSelects} from './quarter-hours.js?v=4';
 import {proposeDates,restoreDateModes} from './interval-dates.js?v=3';
