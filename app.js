@@ -104,21 +104,29 @@ async function history(){const historyDay=correcting?record.giorno:day;const row
 async function archivePage(token){
  if(token!==epoch)return;
  const month=day.slice(0,7);let request=0;
- $('content').innerHTML=`<div class="page-head"><div><h1>Archivio delle giornate</h1><p class="muted">${esc(storeName())} · giornate registrate</p></div></div><div class="card filters"><label>Dal<input id="archive-from" type="date" value="${month}-01"></label><label>Al<input id="archive-to" type="date" value="${day}"></label><button id="archive-filter" class="primary">Mostra giornate</button></div><section id="archive-summary" aria-live="polite"></section><div id="archive-list" class="card"></div><p class="small muted">L’archivio mostra le giornate registrate nel periodo selezionato.</p>`;
+ $('content').innerHTML=`<div class="page-head"><div><h1>Archivio delle giornate</h1><p class="muted" id="archive-store-label">${esc(storeName())} · giornate registrate</p></div></div><div class="card filters"><label>Punto vendita<select id="archive-store">${me.negozi.map(n=>`<option value="${n.id}" ${n.id===pdv?'selected':''}>${esc(n.nome)}</option>`).join('')}</select></label><label>Dal<input id="archive-from" type="date" value="${month}-01"></label><label>Al<input id="archive-to" type="date" value="${day}"></label><button id="archive-filter" class="primary">Mostra giornate</button></div><section id="archive-summary" aria-live="polite"></section><div id="archive-list" class="card"></div><p class="small muted">L’archivio mostra le giornate registrate nel periodo selezionato.</p>`;
  const load=async()=>{
   const from=$('archive-from').value,to=$('archive-to').value;
+  const selectedPdv=Number($('archive-store').value),selectedStore=me.negozi.find(n=>n.id===selectedPdv);
+  if(!selectedStore)throw new Error('Seleziona un punto vendita autorizzato.');
   if(!from||!to||from>to)throw new Error('Controlla il periodo.');
-  const ticket=++request;$('archive-summary').replaceChildren();$('archive-list').innerHTML='<div class="loading">Caricamento…</div>';
+  const ticket=++request;$('archive-store-label').textContent=selectedStore.nome+' · giornate registrate';$('archive-summary').replaceChildren();$('archive-list').innerHTML='<div class="loading">Caricamento…</div>';
   let rows;
-  try{rows=await api('archivio',{pdv,dal:from,al:to});}
+  try{rows=await api('archivio',{pdv:selectedPdv,dal:from,al:to});}
   catch(e){if(page==='archivio'&&token===epoch&&ticket===request)$('archive-list').innerHTML='<p class="empty">Impossibile caricare le giornate. Riprova.</p>';throw e;}
   if(page!=='archivio'||token!==epoch||ticket!==request)return;
   const total=netPeriod(rows),count=rows.length;
   const note=!count?'Nessuna giornata nel periodo.':total.incomplete?`${total.incomplete} ${total.incomplete===1?'giornata da completare':'giornate da completare'}: completa orari, colli e allineamento per calcolare la media di tutte le righe.`:total.netHours===0?'Ore nette pari a zero: media non calcolabile.':`Calcolata su ${count} ${count===1?'giornata visualizzata':'giornate visualizzate'}.`;
   $('archive-summary').innerHTML=`<div class="card"><h2>Media netta del periodo</h2><p class="small muted">${dateIT(from)} – ${dateIT(to)}</p><div class="stats"><div class="stat"><span>Colli totali</span><strong id="archive-total-colli">${total.parcels===null?'—':total.parcels.toLocaleString('it-IT')}</strong></div><div class="stat"><span>Ore nette</span><strong id="archive-total-hours">${total.netHours===null?'—':hours(total.netHours*60)}</strong></div><div class="stat"><span>Colli/ora netta</span><strong id="archive-net-rate" class="${rateClass(total.rate)}">${rateLabel(total.rate)}</strong></div></div><p class="small" id="archive-calculation-note">${note}</p>${total.drafts?`<p class="small warning">Include ${total.drafts} ${total.drafts===1?'giornata da confermare':'giornate da confermare'}: dati provvisori.</p>`:''}<p class="small muted">Colli totali ÷ ore nette totali, con lo stesso criterio del premio produttività. Le ore oltre mezzanotte restano nella giornata lavorativa.</p></div>`;
   $('archive-list').innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>Giornata</th><th>Ore totali</th><th>Allineamento</th><th>Ore nette</th><th>Colli</th><th>Media netta<br>colli/ora</th><th></th></tr></thead><tbody>${rows.map(r=>{const net=netDay(r);return `<tr><td>${dateIT(r.giorno)}</td><td class="nowrap">${hours(r.minuti)}</td><td>${typeof r.allineamento!=='boolean'?'Da compilare':r.allineamento?'Sì':'No'}</td><td class="nowrap">${net.netHours===null?'—':hours(net.netHours*60)}</td><td>${r.colli??'Da compilare'}</td><td data-net-rate="${r.giorno}"><strong class="${rateClass(net.rate)}">${rateLabel(net.rate)}</strong>${!net.complete?'<p>Da completare</p>':net.netHours===0?'<p>Ore nette pari a zero</p>':''}</td><td><button data-open="${r.giorno}">Apri</button></td></tr>`;}).join('')}</tbody></table></div>`:'<div class="empty">Nessuna giornata creata nel periodo.</div>';
-  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{day=b.dataset.open;navigate('foglio');});
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{pdv=selectedPdv;day=b.dataset.open;navigate('foglio');});
  };
+ const invalidate=()=>{
+  request++;$('archive-summary').replaceChildren();
+  $('archive-store-label').textContent='Seleziona punto vendita e periodo, poi premi “Mostra giornate”.';
+  $('archive-list').innerHTML='<div class="empty">Filtri modificati. Premi “Mostra giornate” per aggiornare l’archivio.</div>';
+ };
+ ['archive-store','archive-from','archive-to'].forEach(id=>$(id).onchange=invalidate);
  $('archive-filter').onclick=()=>action(load);await load();
 }
 async function addDayPerson(){
