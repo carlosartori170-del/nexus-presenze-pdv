@@ -12,7 +12,7 @@ function setup(){
  let collected=structuredClone(original.dati);let calls=[];let html='';
  const ctx={...core,shiftWorkday,console,record:structuredClone(original),day:original.giorno,pdv:8,dirty:false,correcting:false,correctionShiftDates:false,
   me:{negozi:[{id:8,nome:'Test'},{id:13,nome:'Lonate Pozzolo'}]},roster:[],isAdmin:()=>true,storeName:()=>ctx.me.negozi.find(n=>n.id===ctx.pdv).nome,stateBadge:()=>'',timestamp:()=>'',personCard:()=>'',wirePeople(){},updateTotals(){},
-  document:{querySelectorAll:()=>[]},$:el,confirm:()=>true,action:fn=>fn(),addDayPerson(){},loadDay(){},unlock(){},history(){},
+  document:{querySelectorAll:()=>[]},$:el,confirm:()=>true,action:fn=>fn(),addDayPerson(){},loadDay(){},unlock(){},history(){},deleteDay(){},
   collect:()=>collected,changed(){ctx.dirty=true},message:s=>{ctx.messageText=s},errorText:e=>e.message,
   quarterErrors:()=>[],modal:s=>{html=s},closeModal(){ctx.closed=true},
   api:async(op,payload)=>{if(op==='giornata')return {squadra:[]};calls.push({op,payload});return {...original,pdv:payload.nuovo_pdv||payload.pdv,giorno:payload.nuovo_giorno||payload.giorno,dati:payload.dati,revisione:2}}
