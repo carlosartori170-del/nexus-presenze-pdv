@@ -5,14 +5,14 @@ SET LOCAL ROLE authenticated;
 DO $test$
 DECLARE p jsonb;g jsonb;moved jsonb;same jsonb;q jsonb;id uuid;req uuid:=gen_random_uuid();denied boolean;history jsonb;
 BEGIN
- p:='{"pdv":8,"giorno":"2027-07-12","revisione":0,"dati":{"colli":526,"allineamento":false,"note":"ROLLBACK TEST","righe":[{"persona":4,"intervalli":[{"inizio":"2027-07-11T20:30","fine":"2027-07-12T00:45"}]}]}}';
+ p:='{"pdv":8,"giorno":"2027-07-12","revisione":0,"dati":{"colli":526,"allineamento":false,"note":"ROLLBACK TEST","righe":[{"persona":4,"intervalli":[{"inizio":"2027-07-12T20:30","fine":"2027-07-13T00:45"}]}]}}';
  g:=public.nexus_portale_pdv('conferma',p,gen_random_uuid());id:=(g->>'id')::uuid;
  p:=jsonb_set(p,'{revisione}','1')||jsonb_build_object('giornata_id',id,'nuovo_pdv',13,'nuovo_giorno','2027-07-11','motivo','ROLLBACK: negozio e giornata errati, date effettive corrette');
  moved:=public.nexus_portale_pdv('correggi',p,req);
  same:=public.nexus_portale_pdv('correggi',p,req);
  IF same<>moved OR moved->>'id'<>g->>'id' OR (moved->>'pdv')::int<>13 OR moved->>'giorno'<>'2027-07-11' OR moved->'dati'<>g->'dati' THEN RAISE EXCEPTION 'Store/date move changed data or identity';END IF;
  IF public.nexus_portale_pdv('giornata','{"pdv":8,"giorno":"2027-07-12"}',null)->'giornata'<>'null'::jsonb THEN RAISE EXCEPTION 'Source row remains';END IF;
- IF (SELECT count(*) FROM public."PresenzeRete" WHERE "NexusGiornata"=id)<>1 OR NOT EXISTS(SELECT 1 FROM public."PresenzeRete" WHERE "NexusGiornata"=id AND "ID_PDV"=13 AND "PuntoVendita"='Lonate Pozzolo' AND "Data"='2027-07-11' AND "DataInizio1"='2027-07-11' AND "DataFine1"='2027-07-12' AND "OreTotali"=4.25) THEN RAISE EXCEPTION 'Presence move failed';END IF;
+ IF (SELECT count(*) FROM public."PresenzeRete" WHERE "NexusGiornata"=id)<>1 OR NOT EXISTS(SELECT 1 FROM public."PresenzeRete" WHERE "NexusGiornata"=id AND "ID_PDV"=13 AND "PuntoVendita"='Lonate Pozzolo' AND "Data"='2027-07-11' AND "DataInizio1"='2027-07-12' AND "DataFine1"='2027-07-13' AND "OreTotali"=4.25) THEN RAISE EXCEPTION 'Presence move failed';END IF;
  IF (SELECT count(*) FROM public."ColliRete" WHERE "NexusGiornata"=id)<>1 OR NOT EXISTS(SELECT 1 FROM public."ColliRete" WHERE "NexusGiornata"=id AND "ID_PDV"=13 AND "PuntoVendita"='Lonate Pozzolo' AND "Data"='2027-07-11' AND "Colli"=526 AND "OreLavorate"=4.25) THEN RAISE EXCEPTION 'Production move failed';END IF;
  history:=public.nexus_portale_pdv('audit','{"pdv":13,"giorno":"2027-07-11"}',null);
  IF jsonb_array_length(history)<>2 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(history) x WHERE x#>>'{prima,pdv}'='8' AND x#>>'{dopo,pdv}'='13' AND x#>>'{prima,giorno}'='2027-07-12' AND x#>>'{dopo,giorno}'='2027-07-11') THEN RAISE EXCEPTION 'Move audit failed';END IF;

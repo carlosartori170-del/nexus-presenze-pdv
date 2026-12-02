@@ -103,3 +103,24 @@ test('Previous-day suggestion requires all first entries to share that day',()=>
  assert.equal(previousEntryDay({righe:[row('2026-12-01'),row('2026-12-01')]},'2026-12-02'),'2026-12-01');
 });
 
+test('New sheet stops before confirmation and offers the entry day without altering times',async()=>{
+ const x=setup();x.ctx.record=null;x.ctx.correcting=false;x.ctx.isAdmin=()=>false;
+ x.data.righe[0].intervalli=[{inizio:'2026-12-01T20:30',fine:'2026-12-02T00:45'}];
+ x.ctx.review();assert.match(x.modal,/Usa il 01\/12\/2026 e continua/);assert.doesNotMatch(x.modal,/id="confirm-final"/);
+ await assert.rejects(x.ctx.save('conferma'),/scegli la giornata/);assert.equal(x.calls.length,0);
+ await x.el('use-entry-day').onclick();assert.equal(x.ctx.day,'2026-12-01');assert.match(x.modal,/id="confirm-final"/);
+ assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T20:30');assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-02T00:45');
+ await x.el('confirm-final').onclick();assert.equal(x.calls[0].op,'conferma');assert.equal(x.calls[0].payload.giorno,'2026-12-01');
+});
+
+test('Occupied or inaccessible entry day keeps the unsaved sheet and never writes',async()=>{
+ const x=setup();x.ctx.record=null;x.ctx.correcting=false;
+ x.data.righe[0].intervalli=[{inizio:'2026-12-01T20:30',fine:'2026-12-02T00:45'}];
+ x.ctx.api=async()=>({giornata:{id:'another-day'}});x.ctx.review();
+ await assert.rejects(x.el('use-entry-day').onclick(),/Esiste già/);
+ assert.equal(x.ctx.day,'2026-12-02');assert.equal(x.ctx.record,null);assert.equal(x.calls.length,0);assert.equal(x.data.colli,200);
+ x.ctx.api=async()=>{throw new Error('Periodo non autorizzato');};
+ await assert.rejects(x.el('use-entry-day').onclick(),/non autorizzato/);
+ assert.equal(x.ctx.day,'2026-12-02');assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T20:30');
+});
+
