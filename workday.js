@@ -19,3 +19,13 @@ export function shiftWorkday(data,from,to){
  const shift=value=>value?addDays(value.slice(0,10),days)+value.slice(10):value;
  return {...data,righe:data.righe.map(r=>({...r,intervalli:r.intervalli.map(s=>({...s,inizio:shift(s.inizio),fine:shift(s.fine)}))}))};
 }
+
+// Suggest a relabel only when every person's first entry is on the previous day.
+// Keep each actual interval unchanged; never infer or move working times here.
+export function previousEntryDay(data,reference){
+ const rows=data?.righe||[];
+ if(!rows.length)return null;
+ const previous=addDays(reference,-1);
+ return rows.every(r=>r.intervalli?.[0]?.inizio?.slice(0,10)===previous)?previous:null;
+}
+

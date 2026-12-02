@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import * as core from '../core.js';
-import {shiftWorkday} from '../workday.js';
+import {shiftWorkday,previousEntryDay} from '../workday.js';
 const source=fs.readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const functions=source.slice(source.indexOf('function renderDay('),source.indexOf('function unlock('));
 function setup(){
  const elements={};const el=id=>elements[id]||(elements[id]={value:'',textContent:'',innerHTML:''});
  const original={id:'synthetic-id',pdv:8,giorno:'2026-12-02',stato:'confermata',revisione:1,dati:{colli:200,allineamento:false,note:'',righe:[{persona:4,nome:'Test',intervalli:[{inizio:'2026-12-02T22:00',fine:'2026-12-03T02:00'}]}]}};
  let collected=structuredClone(original.dati);let calls=[];let html='';
- const ctx={...core,shiftWorkday,console,record:structuredClone(original),day:original.giorno,pdv:8,dirty:false,correcting:false,correctionShiftDates:false,
+ const ctx={...core,shiftWorkday,previousEntryDay,console,record:structuredClone(original),day:original.giorno,pdv:8,dirty:false,correcting:false,correctionShiftDates:false,
   me:{negozi:[{id:8,nome:'Test'},{id:13,nome:'Lonate Pozzolo'}]},roster:[],isAdmin:()=>true,storeName:()=>ctx.me.negozi.find(n=>n.id===ctx.pdv).nome,stateBadge:()=>'',timestamp:()=>'',personCard:()=>'',wirePeople(){},updateTotals(){},
   document:{querySelectorAll:()=>[]},$:el,confirm:()=>true,action:fn=>fn(),addDayPerson(){},loadDay(){},unlock(){},history(){},deleteDay(){},
   collect:()=>collected,changed(){ctx.dirty=true},message:s=>{ctx.messageText=s},errorText:e=>e.message,
@@ -81,5 +81,25 @@ test('Ferno case: actual Dec 1 entry / Dec 2 exit remain unchanged when relabeli
  x.el('day').value='2026-12-01';x.el('day').onchange();
  assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T20:30');
  assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-02T00:45');
+});
+
+test('Dedicated previous-day correction opens review and saves only the workday change',async()=>{
+ const x=setup();x.ctx.record.dati.righe[0].intervalli=[{inizio:'2026-12-01T20:30',fine:'2026-12-02T00:45'}];
+ x.ctx.correcting=false;x.ctx.renderDay();
+ assert.match(x.el('content').innerHTML,/Correggi solo la giornata al 01\/12\/2026/);
+ x.el('fix-workday').onclick();
+ assert.equal(x.ctx.day,'2026-12-01');assert.equal(x.ctx.record.giorno,'2026-12-02');assert.equal(x.ctx.correctionShiftDates,false);
+ assert.match(x.modal,/01\/12\/2026 20:30/);assert.match(x.modal,/02\/12\/2026 00:45/);
+ x.el('correction-reason').value='Solo giornata errata';await x.el('confirm-final').onclick();
+ assert.equal(x.calls[0].payload.nuovo_giorno,'2026-12-01');
+ assert.equal(x.calls[0].payload.dati.righe[0].intervalli[0].inizio,'2026-12-01T20:30');
+ assert.equal(x.calls[0].payload.dati.righe[0].intervalli[0].fine,'2026-12-02T00:45');
+});
+
+test('Previous-day suggestion requires all first entries to share that day',()=>{
+ const row=date=>({intervalli:[{inizio:date+'T20:30',fine:'2026-12-02T00:45'}]});
+ assert.equal(previousEntryDay({righe:[]},'2026-12-02'),null);
+ assert.equal(previousEntryDay({righe:[row('2026-12-01'),row('2026-12-02')]},'2026-12-02'),null);
+ assert.equal(previousEntryDay({righe:[row('2026-12-01'),row('2026-12-01')]},'2026-12-02'),'2026-12-01');
 });
 
