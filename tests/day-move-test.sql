@@ -53,8 +53,8 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM nexus_pdv_pilot.pubblicazione_in_corso) THEN RAISE EXCEPTION 'Publication context leaked';END IF;
  IF NOT EXISTS(SELECT 1 FROM nexus_pdv_pilot.intervalli i JOIN nexus_pdv_pilot.giornate g ON g.id=i.giornata WHERE g.pdv=8 AND g.giorno='2027-06-10' AND i.inizio='2027-06-10 22:00 Europe/Rome'::timestamptz) THEN RAISE EXCEPTION 'Internal intervals did not move';END IF;
 END $$;
-SELECT set_config('request.jwt.claim.sub','ec6fda9f-6be7-48de-bc56-17abacdc0b9b',true);
-SELECT set_config('request.jwt.claims','{"sub":"ec6fda9f-6be7-48de-bc56-17abacdc0b9b","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','84343048-1ce7-49bd-a17d-498f6835bd6f',true);
+SELECT set_config('request.jwt.claims','{"sub":"84343048-1ce7-49bd-a17d-498f6835bd6f","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE denied boolean:=false; BEGIN
  BEGIN PERFORM public.nexus_portale_pdv('correggi','{"pdv":8,"giorno":"2027-06-10","nuovo_giorno":"2027-06-09","revisione":3,"motivo":"ROLLBACK"}',gen_random_uuid());EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;

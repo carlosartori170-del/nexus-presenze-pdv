@@ -1,0 +1,9 @@
+# Amministratori del portale e archivio con più negozi
+
+Il ruolo amministratore può essere assegnato specificamente al portale PDV tramite nexus_pdv_pilot.amministratori_portale. Richiede anche un NexusProfili attivo e una identità autenticata, confermata e non sospesa. I ruoli condivisi degli altri applicativi restano invariati. La tabella privata ha RLS attiva e nessun accesso diretto per anon/authenticated: non è modificabile dal browser. Le assegnazioni vengono registrate nello storico amministrativo. L'esportazione del portale include la tabella delle abilitazioni locali.
+
+Il controllo è condiviso dalle operazioni sulle giornate, sulla gestione accessi e sulle squadre. L'Edge Function nexus-pdv-accounts usa già la RPC gestione come verifica dei permessi, quindi riconosce anche l'amministratore locale senza una nuova distribuzione della funzione. Il ruolo permette di correggere, spostare, sbloccare ed eliminare giornate, oltre alle altre funzioni amministrative del portale. Non modifica autorizzazioni del Gestionale o dell'Amministrativo.
+
+Nell'archivio gli amministratori partono da tutti i negozi autorizzati. Le caselle permettono una selezione personalizzata; Tutti/Nessuno semplificano la scelta. Dal e Al delimitano le date, compreso un singolo giorno impostando la stessa data. Ogni riga riporta il negozio e apre il foglio corretto. L'ordine è giornata decrescente, poi nome negozio. Il riepilogo è aggregato sulle sole righe visualizzate e la produttività resta colli totali diviso ore nette totali. Le richieste usano la RPC archivio già autorizzata per ciascun negozio; una risposta tardiva non può ripristinare dati relativi a filtri precedenti.
+
+Verifiche: tests/archive-multi.test.mjs, tests/day-editor.test.mjs, tests/delete-day.test.mjs e tests/admin-portal-test.sql. I test SQL delle giornate usano un caposquadra non amministratore come controllo negativo, perché Filippo Palermo è ora un amministratore autorizzato del portale.

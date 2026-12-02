@@ -16,9 +16,9 @@ BEGIN
  END LOOP;
  IF public.nexus_portale_pdv('giornata','{"pdv":8,"giorno":"2027-08-10"}',null)->'giornata'<>g THEN RAISE EXCEPTION 'Rejected delete changed original';END IF;
  -- Database authorization cannot be bypassed by calling the RPC as area manager.
- PERFORM set_config('request.jwt.claim.sub','ec6fda9f-6be7-48de-bc56-17abacdc0b9b',true);
+ PERFORM set_config('request.jwt.claim.sub','84343048-1ce7-49bd-a17d-498f6835bd6f',true);
  denied:=false;BEGIN PERFORM public.nexus_portale_pdv('elimina',p,gen_random_uuid());EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
- IF NOT denied THEN RAISE EXCEPTION 'Area manager deletion accepted';END IF;
+ IF NOT denied THEN RAISE EXCEPTION 'Supervisor deletion accepted';END IF;
  PERFORM set_config('request.jwt.claim.sub','c1471010-7afd-4f5f-98b1-04006d7943bc',true);
  deleted:=public.nexus_portale_pdv('elimina',p,req);
  IF deleted->>'eliminata'<>'true' OR deleted->'id'<>g->'id' THEN RAISE EXCEPTION 'Invalid delete response';END IF;

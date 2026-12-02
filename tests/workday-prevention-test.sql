@@ -12,10 +12,10 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Incorrect workday accepted';END IF;
  IF public.nexus_portale_pdv('giornata','{"pdv":8,"giorno":"2027-09-11"}',null)->'giornata'<>'null'::jsonb THEN RAISE EXCEPTION 'Rejected write created a day';END IF;
  IF EXISTS(SELECT 1 FROM public."ColliRete" WHERE "ID_PDV"=8 AND "Data"='2027-09-11') THEN RAISE EXCEPTION 'Rejected write published production';END IF;
- -- Area managers and older clients are subject to the same guard.
- PERFORM set_config('request.jwt.claim.sub','ec6fda9f-6be7-48de-bc56-17abacdc0b9b',true);
- denied:=false;BEGIN PERFORM public.nexus_portale_pdv('conferma',p,gen_random_uuid());EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
- IF NOT denied THEN RAISE EXCEPTION 'Area manager bypassed workday validation';END IF;
+ -- Supervisors and older clients are subject to the same guard.
+ PERFORM set_config('request.jwt.claim.sub','84343048-1ce7-49bd-a17d-498f6835bd6f',true);
+ denied:=false;BEGIN PERFORM public.nexus_portale_pdv('conferma',jsonb_set(p,'{pdv}','12'),gen_random_uuid());EXCEPTION WHEN invalid_parameter_value THEN denied:=true;END;
+ IF NOT denied THEN RAISE EXCEPTION 'Supervisor bypassed workday validation';END IF;
  PERFORM set_config('request.jwt.claim.sub','c1471010-7afd-4f5f-98b1-04006d7943bc',true);
  -- Same cross-midnight times accepted on the correct workday.
  p:=jsonb_set(p,'{giorno}','"2027-09-10"');

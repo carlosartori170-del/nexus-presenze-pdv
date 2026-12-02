@@ -33,8 +33,8 @@ BEGIN
 END $test$;
 RESET ROLE;
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM nexus_pdv_pilot.pubblicazione_in_corso) THEN RAISE EXCEPTION 'Leaked publication context';END IF;END $$;
-SELECT set_config('request.jwt.claim.sub','ec6fda9f-6be7-48de-bc56-17abacdc0b9b',true);
-SELECT set_config('request.jwt.claims','{"sub":"ec6fda9f-6be7-48de-bc56-17abacdc0b9b","role":"authenticated"}',true);
+SELECT set_config('request.jwt.claim.sub','84343048-1ce7-49bd-a17d-498f6835bd6f',true);
+SELECT set_config('request.jwt.claims','{"sub":"84343048-1ce7-49bd-a17d-498f6835bd6f","role":"authenticated"}',true);
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE denied boolean:=false;BEGIN
  BEGIN PERFORM public.nexus_portale_pdv('correggi','{"pdv":8,"giorno":"2027-07-11","nuovo_pdv":13,"revisione":3,"motivo":"ROLLBACK"}',gen_random_uuid());EXCEPTION WHEN insufficient_privilege THEN denied:=true;END;
