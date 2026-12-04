@@ -1,3 +1,4 @@
+import {missingDays,missingDaysHtml} from './missing-days.js?v=1';
 import {defaultWorkday,shiftWorkday,previousEntryDay} from './workday.js?v=2';
 import {accountAction,accountLabel,accountButtons,wireAccounts} from './accounts.js?v=5';
 import {netDay,netPeriod,rateLabel} from './productivity.js?v=2';
@@ -171,7 +172,7 @@ async function history(){const historyDay=correcting?record.giorno:day;const his
 async function archivePage(token){
  if(token!==epoch)return;
  const month=day.slice(0,7),multi=isAdmin();let request=0;
- $('content').innerHTML=`<div class="page-head"><div><h1>Archivio delle giornate</h1><p class="muted" id="archive-store-label">${esc(storeName())} · giornate registrate</p></div></div><div class="card filters">${multi?`<details style="flex:1;min-width:240px"><summary id="archive-selection-label">Tutti i punti vendita (${me.negozi.length})</summary><div style="display:flex;gap:.5rem;margin:.75rem 0"><button type="button" id="archive-all">Tutti</button><button type="button" id="archive-none">Nessuno</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem">${me.negozi.map(n=>`<label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" data-archive-store="${n.id}" checked style="width:auto">${esc(n.nome)}</label>`).join('')}</div></details>`:`<label>Punto vendita<select id="archive-store">${me.negozi.map(n=>`<option value="${n.id}" ${n.id===pdv?'selected':''}>${esc(n.nome)}</option>`).join('')}</select></label>`}<label>Dal<input id="archive-from" type="date" value="${month}-01"></label><label>Al<input id="archive-to" type="date" value="${day}"></label><button id="archive-filter" class="primary">Mostra giornate</button></div><section id="archive-summary" aria-live="polite"></section><div id="archive-list" class="card"></div><p class="small muted">L’archivio mostra le giornate registrate nel periodo selezionato.</p>`;
+ $('content').innerHTML=`<div class="page-head"><div><h1>Archivio delle giornate</h1><p class="muted" id="archive-store-label">${esc(storeName())} · giornate registrate</p></div></div><div class="card filters">${multi?`<details style="flex:1;min-width:240px"><summary id="archive-selection-label">Tutti i punti vendita (${me.negozi.length})</summary><div style="display:flex;gap:.5rem;margin:.75rem 0"><button type="button" id="archive-all">Tutti</button><button type="button" id="archive-none">Nessuno</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem">${me.negozi.map(n=>`<label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" data-archive-store="${n.id}" checked style="width:auto">${esc(n.nome)}</label>`).join('')}</div></details>`:`<label>Punto vendita<select id="archive-store">${me.negozi.map(n=>`<option value="${n.id}" ${n.id===pdv?'selected':''}>${esc(n.nome)}</option>`).join('')}</select></label>`}<label>Dal<input id="archive-from" type="date" value="${month}-01"></label><label>Al<input id="archive-to" type="date" value="${day}"></label><button id="archive-filter" class="primary">Mostra giornate</button></div>${multi?'<section id="archive-missing" aria-live="polite"></section>':''}<section id="archive-summary" aria-live="polite"></section><div id="archive-list" class="card"></div><p class="small muted">L’archivio mostra le giornate registrate nel periodo selezionato.</p>`;
  const load=async()=>{
   const from=$('archive-from').value,to=$('archive-to').value;
   const ids=multi?[...document.querySelectorAll('[data-archive-store]:checked')].map(e=>Number(e.dataset.archiveStore)):[Number($('archive-store').value)];
@@ -179,11 +180,15 @@ async function archivePage(token){
   if(!selectedStores.length||selectedStores.length!==new Set(ids).size)throw new Error('Seleziona almeno un punto vendita autorizzato.');
   const selectionLabel=selectedStores.length===me.negozi.length&&multi?'Tutti i punti vendita ('+selectedStores.length+')':selectedStores.map(n=>n.nome).join(', ');
   if(!from||!to||from>to)throw new Error('Controlla il periodo.');
-  const ticket=++request;$('archive-store-label').textContent=selectionLabel+' · giornate registrate';$('archive-summary').replaceChildren();$('archive-list').innerHTML='<div class="loading">Caricamento…</div>';
+  const ticket=++request;if(multi)$('archive-missing').replaceChildren();$('archive-store-label').textContent=selectionLabel+' · giornate registrate';$('archive-summary').replaceChildren();$('archive-list').innerHTML='<div class="loading">Caricamento…</div>';
   let rows;
   try{rows=(await Promise.all(selectedStores.map(async n=>(await api('archivio',{pdv:n.id,dal:from,al:to})).map(r=>({...r,pdv:n.id,negozio:n.nome}))))).flat();rows.sort((a,b)=>b.giorno.localeCompare(a.giorno)||a.negozio.localeCompare(b.negozio,'it'));}
   catch(e){if(page==='archivio'&&token===epoch&&ticket===request)$('archive-list').innerHTML='<p class="empty">Impossibile caricare le giornate. Riprova.</p>';throw e;}
   if(page!=='archivio'||token!==epoch||ticket!==request)return;
+  if(multi){
+   $('archive-missing').innerHTML=missingDaysHtml(missingDays({stores:selectedStores,rows,from,to,firstDay:me.decorrenza||'2026-12-01'}));
+   document.querySelectorAll('[data-missing-day]').forEach(b=>b.onclick=()=>{pdv=Number(b.dataset.missingStore);day=b.dataset.missingDay;navigate('foglio');});
+  }
   const total=netPeriod(rows),count=rows.length;
   const note=!count?'Nessuna giornata nel periodo.':total.incomplete?`${total.incomplete} ${total.incomplete===1?'giornata da completare':'giornate da completare'}: completa orari, colli e allineamento per calcolare la media di tutte le righe.`:total.netHours===0?'Ore nette pari a zero: media non calcolabile.':`Calcolata su ${count} ${count===1?'giornata visualizzata':'giornate visualizzate'}.`;
   $('archive-summary').innerHTML=`<div class="card"><h2>Media netta del periodo</h2><p class="small muted">${dateIT(from)} – ${dateIT(to)}</p><div class="stats"><div class="stat"><span>Colli totali</span><strong id="archive-total-colli">${total.parcels===null?'—':total.parcels.toLocaleString('it-IT')}</strong></div><div class="stat"><span>Ore nette</span><strong id="archive-total-hours">${total.netHours===null?'—':hours(total.netHours*60)}</strong></div><div class="stat"><span>Colli/ora netta</span><strong id="archive-net-rate" class="${rateClass(total.rate)}">${rateLabel(total.rate)}</strong></div></div><p class="small" id="archive-calculation-note">${note}</p>${total.drafts?`<p class="small warning">Include ${total.drafts} ${total.drafts===1?'giornata da confermare':'giornate da confermare'}: dati provvisori.</p>`:''}<p class="small muted">Colli totali ÷ ore nette totali (ore della squadra meno allineamento ed economia), con lo stesso criterio del premio produttività. Le ore oltre mezzanotte restano nella giornata lavorativa.</p></div>`;
@@ -191,7 +196,7 @@ async function archivePage(token){
   document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{pdv=Number(b.dataset.openStore);day=b.dataset.open;navigate('foglio');});
  };
  const invalidate=()=>{
-  request++;$('archive-summary').replaceChildren();
+  request++;$('archive-summary').replaceChildren();if(multi)$('archive-missing').replaceChildren();
   if(multi){const count=document.querySelectorAll('[data-archive-store]:checked').length;$('archive-selection-label').textContent=count===me.negozi.length?'Tutti i punti vendita ('+count+')':count+' punti vendita selezionati';}
   $('archive-store-label').textContent='Seleziona punto vendita e periodo, poi premi “Mostra giornate”.';
   $('archive-list').innerHTML='<div class="empty">Filtri modificati. Premi “Mostra giornate” per aggiornare l’archivio.</div>';
@@ -235,6 +240,7 @@ async function adminPage(token){
  $('export').onclick=()=>action(async()=>{const data=await api('esporta');const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Nexus_PDV_archivio_'+isoToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Esportazione dell’archivio preparata.');});
 }
 const {data:{session}}=await sb.auth.getSession();if(session)await start();
+
 
 
 
