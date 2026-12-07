@@ -22,10 +22,11 @@ function setup(){
  ctx.renderDay();el('correct').onclick();
  return {ctx,el,original,calls,get data(){return collected},get modal(){return html}};
 }
-test('Correction keeps actual dates and current edits; cancel restores original day and data',()=>{
+test('Correction shifts actual dates and keeps edits; cancel restores original day and data',()=>{
  const x=setup();x.data.colli=300;x.el('day').value='2026-12-01';x.el('day').onchange();
  assert.equal(x.ctx.day,'2026-12-01');assert.equal(x.ctx.record.giorno,'2026-12-02');
- assert.equal(x.data.colli,300);assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-02T22:00');
+ assert.equal(x.data.colli,300);assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T22:00');
+ assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-02T02:00');
  assert.match(x.el('content').innerHTML,/Nuova giornata lavorativa/);
  assert.match(x.el('content').innerHTML,/id="open-day" hidden/);
  assert.equal(x.ctx.dirty,true);assert.equal(x.calls.length,0);
@@ -35,10 +36,12 @@ test('Correction keeps actual dates and current edits; cancel restores original 
 });
 test('Review shows old/new date; save identifies original day and revision, then follows moved record',async()=>{
  const x=setup();x.el('day').value='2026-12-01';x.el('day').onchange();x.ctx.review();
- assert.match(x.modal,/02\/12\/2026/);assert.match(x.modal,/01\/12\/2026/);assert.match(x.modal,/vengono mantenute/);
+ assert.match(x.modal,/02\/12\/2026/);assert.match(x.modal,/01\/12\/2026/);assert.match(x.modal,/spostate insieme alla giornata/);
  await x.el('confirm-final').onclick();assert.equal(x.calls.length,0);assert.match(x.el('modal-error').textContent,/motivo/);
  x.el('correction-reason').value='Data sbagliata';await x.el('confirm-final').onclick();
  const {op,payload}=x.calls[0];assert.equal(op,'correggi');assert.equal(payload.giorno,'2026-12-02');assert.equal(payload.nuovo_giorno,'2026-12-01');assert.equal(payload.giornata_id,'synthetic-id');assert.equal(payload.revisione,1);
+ assert.equal(payload.dati.righe[0].intervalli[0].inizio,'2026-12-01T22:00');
+ assert.equal(payload.dati.righe[0].intervalli[0].fine,'2026-12-02T02:00');
  assert.equal(x.ctx.record.giorno,'2026-12-01');assert.equal(x.ctx.correcting,false);assert.equal(x.ctx.closed,true);
 });
 test('Occupied-date error keeps the edited sheet available; invalid selection restores current date',async()=>{
@@ -66,21 +69,18 @@ test('Changing both store and day can be cancelled together',()=>{
  x.el('cancel-correction').onclick();
  assert.equal(x.ctx.pdv,8);assert.equal(x.ctx.day,'2026-12-02');assert.equal(x.ctx.correcting,false);
 });
-test('Optional date shifting is reversible, even when selected after changing the working day',()=>{
- const x=setup();x.el('day').value='2026-12-01';x.el('day').onchange();
- assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-02T22:00');
- x.el('correction-date-mode').value='shift';x.el('correction-date-mode').onchange();
- assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T22:00');
- assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-02T02:00');
- x.el('correction-date-mode').value='keep';x.el('correction-date-mode').onchange();
- assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-02T22:00');
- assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-03T02:00');
-});
-test('Ferno case: actual Dec 1 entry / Dec 2 exit remain unchanged when relabeling to Dec 1',()=>{
- const x=setup();x.data.righe[0].intervalli=[{inizio:'2026-12-01T20:30',fine:'2026-12-02T00:45'}];
+test('Repeated date changes shift every interval by the incremental day difference',()=>{
+ const x=setup();
+ x.data.righe.push({persona:5,nome:'Seconda',intervalli:[{inizio:'2026-12-02T20:00',fine:'2026-12-02T23:00'},{inizio:'2026-12-03T00:00',fine:'2026-12-03T03:30'}]});
+ const initial=structuredClone(x.data);
  x.el('day').value='2026-12-01';x.el('day').onchange();
- assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T20:30');
- assert.equal(x.data.righe[0].intervalli[0].fine,'2026-12-02T00:45');
+ assert.equal(x.data.righe[1].intervalli[1].inizio,'2026-12-02T00:00');
+ x.el('day').value='2026-12-04';x.el('day').onchange();
+ assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-04T22:00');
+ assert.equal(x.data.righe[1].intervalli[1].fine,'2026-12-05T03:30');
+ x.el('day').value='2026-12-02';x.el('day').onchange();
+ assert.equal(JSON.stringify(x.data),JSON.stringify(initial));
+ assert.doesNotMatch(x.el('content').innerHTML,/correction-date-mode/);
 });
 
 test('Dedicated previous-day correction opens review and saves only the workday change',async()=>{
@@ -123,4 +123,5 @@ test('Occupied or inaccessible entry day keeps the unsaved sheet and never write
  await assert.rejects(x.el('use-entry-day').onclick(),/non autorizzato/);
  assert.equal(x.ctx.day,'2026-12-02');assert.equal(x.data.righe[0].intervalli[0].inizio,'2026-12-01T20:30');
 });
+
 
