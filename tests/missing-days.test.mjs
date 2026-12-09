@@ -36,3 +36,22 @@ test('The summary escapes names and links the correct store and working day',()=
  const r=missingDays({...options,stores:[{id:8,nome:'<script>Test</script>'}],from:'2026-12-07',to:'2026-12-07'});
  const html=missingDaysHtml(r);assert.ok(!html.includes('<script>'));assert.match(html,/&lt;script&gt;/);assert.match(html,/data-missing-day="2026-12-07" data-missing-store="8"/);
 });
+
+test('Non-working markers exclude only their store/date and provide a restore action',()=>{
+ const nonWorking=[{pdv:8,giorno:'2026-12-07'}];
+ const r=missingDays({...options,nonWorking});
+ assert.equal(r.expected,8);assert.equal(r.skipped.length,1);
+ assert.ok(!r.issues.some(x=>x.id===8&&x.day==='2026-12-07'));
+ assert.ok(r.issues.some(x=>x.id===6&&x.day==='2026-12-07'));
+ const html=missingDaysHtml(r);assert.match(html,/data-working-day="2026-12-07" data-working-store="8"/);
+ assert.match(html,/Non lavorativa/);
+ assert.equal(missingDays({...options,nonWorking:[]}).issues.length,9);
+ const allExcluded=missingDays({...options,stores:[stores[1]],to:'2026-12-07',nonWorking});
+ assert.equal(allExcluded.expected,0);assert.match(missingDaysHtml(allExcluded),/Ripristina controllo/);
+});
+test('New attendance or production is never hidden by a previous non-working marker',()=>{
+ for(const field of ['minuti','colli','ore_economia']){
+  const r=missingDays({...options,nonWorking:[{pdv:8,giorno:'2026-12-07'}],rows:[{pdv:8,giorno:'2026-12-07',[field]:1,stato:'bozza'}]});
+  assert.equal(r.skipped.length,0);assert.ok(r.issues.some(x=>x.id===8&&x.day==='2026-12-07'));
+ }
+});

@@ -1,4 +1,4 @@
-import {missingDays,missingDaysHtml} from './missing-days.js?v=1';
+import {missingDays,missingDaysHtml} from './missing-days.js?v=2';
 import {defaultWorkday,shiftWorkday,previousEntryDay} from './workday.js?v=2';
 import {accountAction,accountLabel,accountButtons,wireAccounts} from './accounts.js?v=5';
 import {netDay,netPeriod,rateLabel} from './productivity.js?v=2';
@@ -174,12 +174,21 @@ async function archivePage(token){
   const selectionLabel=selectedStores.length===me.negozi.length&&multi?'Tutti i punti vendita ('+selectedStores.length+')':selectedStores.map(n=>n.nome).join(', ');
   if(!from||!to||from>to)throw new Error('Controlla il periodo.');
   const ticket=++request;if(multi)$('archive-missing').replaceChildren();$('archive-store-label').textContent=selectionLabel+' · giornate registrate';$('archive-summary').replaceChildren();$('archive-list').innerHTML='<div class="loading">Caricamento…</div>';
-  let rows;
-  try{rows=(await Promise.all(selectedStores.map(async n=>(await api('archivio',{pdv:n.id,dal:from,al:to})).map(r=>({...r,pdv:n.id,negozio:n.nome}))))).flat();rows.sort((a,b)=>b.giorno.localeCompare(a.giorno)||a.negozio.localeCompare(b.negozio,'it'));}
+  let rows,nonWorking=[];
+  try{if(multi)nonWorking=await api('non_lavorative_elenco',{dal:from,al:to});rows=(await Promise.all(selectedStores.map(async n=>(await api('archivio',{pdv:n.id,dal:from,al:to})).map(r=>({...r,pdv:n.id,negozio:n.nome}))))).flat();rows.sort((a,b)=>b.giorno.localeCompare(a.giorno)||a.negozio.localeCompare(b.negozio,'it'));}
   catch(e){if(page==='archivio'&&token===epoch&&ticket===request)$('archive-list').innerHTML='<p class="empty">Impossibile caricare le giornate. Riprova.</p>';throw e;}
   if(page!=='archivio'||token!==epoch||ticket!==request)return;
   if(multi){
-   $('archive-missing').innerHTML=missingDaysHtml(missingDays({stores:selectedStores,rows,from,to,firstDay:me.decorrenza||'2026-12-01'}));
+   $('archive-missing').innerHTML=missingDaysHtml(missingDays({stores:selectedStores,rows,from,to,nonWorking,firstDay:me.decorrenza||'2026-12-01'}));
+   const setNonWorking=(store,date,value)=>action(async()=>{
+    const name=me.negozi.find(n=>n.id===store)?.nome||String(store);
+    if(!confirm(value?'Segnare '+name+' · '+dateIT(date)+' come giornata non lavorativa? Non sarà più segnalata tra le giornate da controllare.':'Ripristinare il controllo per '+name+' · '+dateIT(date)+'?'))return;
+    await api('non_lavorativa_salva',{pdv:store,giorno:date,non_lavorativa:value},true);
+    if(page==='archivio'&&token===epoch)await load();
+    message(value?'Giornata segnata come non lavorativa.':'Controllo della giornata ripristinato.');
+   });
+   document.querySelectorAll('[data-nonworking-day]').forEach(b=>b.onclick=()=>setNonWorking(Number(b.dataset.nonworkingStore),b.dataset.nonworkingDay,true));
+   document.querySelectorAll('[data-working-day]').forEach(b=>b.onclick=()=>setNonWorking(Number(b.dataset.workingStore),b.dataset.workingDay,false));
    document.querySelectorAll('[data-missing-day]').forEach(b=>b.onclick=()=>{pdv=Number(b.dataset.missingStore);day=b.dataset.missingDay;navigate('foglio');});
   }
   const total=netPeriod(rows),count=rows.length;
@@ -233,6 +242,7 @@ async function adminPage(token){
  $('export').onclick=()=>action(async()=>{const data=await api('esporta');const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Nexus_PDV_archivio_'+isoToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message('Esportazione dell’archivio preparata.');});
 }
 const {data:{session}}=await sb.auth.getSession();if(session)await start();
+
 
 
 
