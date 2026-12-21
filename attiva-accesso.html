@@ -15,7 +15,7 @@
 <main class="activation-shell">
  <section class="activation-card" aria-labelledby="title">
   <a class="brand" href="./" aria-label="Nexus, pagina iniziale"><img class="nexus-logo" src="nexus-positivo.svg" width="594" height="343" alt="Nexus · Logistica e outsourcing"></a>
-  <p class="activation-eyebrow">Portale presenze · Punti vendita</p>
+  <p class="activation-eyebrow">Accesso personale Nexus</p>
   <h1 id="title">Scegli la tua password</h1>
   <p id="intro" class="muted">Completa il primo accesso usando il link personale ricevuto via email.</p>
   <p id="status" class="status" role="status" aria-live="polite">Verifica del link in corso…</p>
@@ -39,6 +39,13 @@
   const el = id => document.getElementById(id);
   const params = new URLSearchParams(location.hash.slice(1));
   const type = params.get('type');
+  function applicationEntry(profile, clientAdmin) {
+    if (profile?.Attivo && profile.Ruolo === 'admin') return {url:'https://amministrazione.nexus-srl.it/', label:'Vai ad Amministrazione Nexus'};
+    if (profile?.Attivo && profile.Ruolo === 'responsabile') return {url:'https://gestionale.nexus-srl.it/', label:'Vai al Gestionale Nexus'};
+    if (clientAdmin) return {url:'https://carlosartori170-del.github.io/nexus-portale-clienti/', label:'Vai al Portale clienti Nexus'};
+    return {url:'./', label:'Vai al Portale presenze Nexus'};
+  }
+  let entry = applicationEntry(null, false);
   let confirmationUrl = params.get('confirmation_url');
   let accessToken = params.get('access_token');
   let refreshToken = params.get('refresh_token');
@@ -81,6 +88,14 @@
     const {data,error} = await client.auth.getUser();
     if(error || !data?.user?.id || !data.user.email) throw new Error('invalid');
     expectedUser=data.user.id;
+    // Choose only the final navigation link. Each application checks its own permissions.
+    try {
+      const [profile, portalAdmin] = await Promise.all([
+        client.from('NexusProfili').select('Ruolo,Attivo').eq('UserID',expectedUser).maybeSingle(),
+        client.from('portal_admins').select('user_id').eq('user_id',expectedUser).maybeSingle()
+      ]);
+      entry=applicationEntry(profile.error?null:profile.data,!portalAdmin.error && !!portalAdmin.data);
+    } catch (_) { /* Password activation remains available if app permissions cannot be read. */ }
     el('account').textContent='Account: '+data.user.email;
     if(type==='recovery') {el('title').textContent='Imposta una nuova password';el('intro').textContent='Scegli la nuova password per il tuo account Nexus.';}
     status('Email verificata. Inserisci e conferma la tua password.');
@@ -104,8 +119,9 @@
       }
       el('activation-form').reset();el('activation-form').hidden=true;expectedUser=null;
       el('title').textContent='Password salvata';
-      el('intro').textContent='Ora puoi accedere al portale Nexus con la tua email e la password che hai scelto.';
-      el('login-link').textContent='Vai al portale Nexus';
+      el('intro').textContent='Ora puoi accedere alle applicazioni Nexus abilitate con la tua email e la password personale che hai scelto.';
+      el('login-link').href=entry.url;
+      el('login-link').textContent=entry.label;
       status('Primo accesso completato.','success');
       try{await client.auth.signOut({scope:'local'});}catch(_){}
     } catch (_) {status('Connessione interrotta. Controlla la rete e riprova.','error');}
